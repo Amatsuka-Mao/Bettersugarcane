@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ran.bettersugarcane.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "BoneMealItemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -3,142 +3,136 @@ package com.ran.bettersugarcane;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.NotNull;
-
-import java.util.Random;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 public class bettersugarcane implements ModInitializer {
-    private static final Random RANDOM = new Random();
-
     @Override
     public void onInitialize() {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (world.isClient) {
-                return ActionResult.PASS;
-            }
-
-            ItemStack itemStack = player.getStackInHand(hand);
+            ItemStack itemStack = player.getItemInHand(hand);
             BlockPos pos = hitResult.getBlockPos();
             BlockState state = world.getBlockState(pos);
             Block block = state.getBlock();
 
-
-            // 确保使用的是骨粉，并且目标方块是甘蔗
-            if (block == Blocks.SUGAR_CANE && itemStack.isOf(Items.BONE_MEAL)) {
-                ActionResult result = tryGrowSugarCane(world, pos);
-                if (result == ActionResult.SUCCESS) {
-                    // **消耗骨粉**
-                    if (!player.isCreative()) {
-                        itemStack.decrement(1);
-                    }
-                }
-                return result;
+            if (block != Blocks.SUGAR_CANE || !itemStack.is(Items.BONE_MEAL)) {
+                return InteractionResult.PASS;
             }
-            return ActionResult.PASS;
+
+// 在客户端处理交互，因此原始骨粉处理
+
+// 不会再次运行。实际的生长操作由服务器执行。
+            if (world.isClientSide()) {
+                return InteractionResult.SUCCESS;
+            }
+
+            if (world instanceof ServerLevel serverWorld && tryGrowSugarCane(serverWorld, pos)) {
+                if (!player.isCreative()) {
+                    itemStack.shrink(1);
+                }
+                return InteractionResult.SUCCESS;
+            }
+
+            return InteractionResult.FAIL;
         });
 
         // 监听甘蔗破坏
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
-            if (!world.isClient && state.getBlock() == Blocks.SUGAR_CANE) {
-                handleFortuneEffect((ServerWorld) world, player, pos);
+            if (!world.isClientSide() && state.getBlock() == Blocks.SUGAR_CANE) {
+                handleFortuneEffect((ServerLevel) world, player, pos);
             }
             return true;
         });
     }
 
     /**
-     * 让甘蔗随机生长（类似于普通作物催熟）
+     * 从其任何节段都能长出甘蔗茎。这也被称为
+
+* 来自骨粉混合物，因此分配器和玩家互动表现
+
+* 完全相同。
      */
-    private ActionResult tryGrowSugarCane(World world, BlockPos pos) {
-        if (!(world instanceof ServerWorld serverWorld)) {
-            return ActionResult.PASS;
+    public static boolean tryGrowSugarCane(ServerLevel world, BlockPos pos) {
+        if (!world.getBlockState(pos).is(Blocks.SUGAR_CANE)) {
+            return false;
         }
 
-        int currentHeight = 1;
-        BlockPos down = pos.down();
-        if (serverWorld.getBlockState(down).isOf(Blocks.SUGAR_CANE)) {
-            currentHeight = 2;
-        }
-        BlockPos down1 = down.down();
-        if (serverWorld.getBlockState(down1).isOf(Blocks.SUGAR_CANE)) {
-            currentHeight = 3;
+        BlockPos topPos = pos;
+        while (world.getBlockState(topPos.above()).is(Blocks.SUGAR_CANE)) {
+            topPos = topPos.above();
         }
 
-        // **生长逻辑**
-        BlockPos newSugarCanePos = pos.up(1); // 确保新甘蔗放置在当前甘蔗的顶部
+        int height = 0;
+        for (BlockPos segmentPos = topPos;
+             height < 3 && world.getBlockState(segmentPos).is(Blocks.SUGAR_CANE);
+             segmentPos = segmentPos.below()) {
+            height++;
+        }
 
-        if (currentHeight == 3) {
-            // **添加粒子效果**
-            return getActionResult(serverWorld, newSugarCanePos, currentHeight);
+        BlockPos growPos = topPos.above();
+        if (height >= 3 || !world.getBlockState(growPos).isAir()) {
+            return false;
         }
-        BlockState aboveBlockState = serverWorld.getBlockState(newSugarCanePos);
-        if (aboveBlockState.isAir()) {
-            if (RANDOM.nextFloat() < 0.75f) { // **75% 概率成长**
-                serverWorld.setBlockState(newSugarCanePos, Blocks.SUGAR_CANE.getDefaultState());
-                // **添加粒子效果**
-                return getActionResult(serverWorld, newSugarCanePos,currentHeight);
-            }
+
+        if (world.getRandom().nextFloat() >= 0.75f) {
+            return false;
         }
-        return ActionResult.PASS;
+
+        world.setBlockAndUpdate(growPos, Blocks.SUGAR_CANE.defaultBlockState());
+        // 将所有效果打包在一个数据包中发送。这模拟了骨粉粒子效果。
+
+// 无需依赖客户端世界事件处理程序。
+        world.sendParticles(
+                ParticleTypes.HAPPY_VILLAGER,
+                pos.getX() + 0.5,
+                pos.getY() + 0.5,
+                pos.getZ() + 0.5,
+                15,
+                0.5,
+                0.5,
+                0.5,
+                0.01
+        );
+        return true;
     }
 
-    @NotNull
-    private ActionResult getActionResult(ServerWorld serverWorld, BlockPos newSugarCanePos, int currentHeight) {
-        if (currentHeight == 3) {
-            return ActionResult.PASS;
-        }
-        for (int i = 0; i < 10; i++) {
-            double offsetX = serverWorld.random.nextDouble();
-            double offsetY = serverWorld.random.nextDouble() * 0.5 + 0.5;
-            double offsetZ = serverWorld.random.nextDouble();
-            serverWorld.spawnParticles(ParticleTypes.HAPPY_VILLAGER, newSugarCanePos.getX() + offsetX, newSugarCanePos.getY() + offsetY, newSugarCanePos.getZ() + offsetZ, 1, 0, 0, 0, 0);
-        }
-        return ActionResult.SUCCESS;
-    }
-
-    private static void handleFortuneEffect(ServerWorld world, PlayerEntity player, BlockPos pos) {
-        ItemStack heldItem = player.getMainHandStack();
+    private static void handleFortuneEffect(ServerLevel world, Player player, BlockPos pos) {
+        ItemStack heldItem = player.getMainHandItem();
         int fortuneLevel = getFortuneLevel(world, heldItem);
-        System.out.println("时运附魔等级：" + fortuneLevel);
-        Random random = new Random();
 
         // 计算掉落数量（基础掉落 1，时运附魔增加）
         int dropAmount = 1;
         if (fortuneLevel > 0) {
-            dropAmount += random.nextInt(fortuneLevel) + 1; // 例如时运 III 可能最多掉 4 个
+            dropAmount += world.getRandom().nextInt(fortuneLevel) + 1; // 例如时运 III 可能最多掉 4 个
             // 掉落额外的甘蔗
             for (int i = 0; i < dropAmount; i++) {
-                Block.dropStack(world, pos, new ItemStack(Items.SUGAR_CANE));
+                Block.popResource(world, pos, new ItemStack(Items.SUGAR_CANE));
             }
         }
 
 
     }
 
-    public static int getFortuneLevel(ServerWorld server, ItemStack stack) {
-        RegistryEntry<Enchantment> fortuneEntry = getEnchantmentEntry(server);
-        return EnchantmentHelper.getLevel(fortuneEntry, stack);
+    public static int getFortuneLevel(ServerLevel server, ItemStack stack) {
+        Holder<Enchantment> fortuneEntry = getEnchantmentEntry(server);
+        return EnchantmentHelper.getItemEnchantmentLevel(fortuneEntry, stack);
     }
 
-    private static RegistryEntry<Enchantment> getEnchantmentEntry(ServerWorld server) {
-        return server.getRegistryManager()
-                .get(RegistryKeys.ENCHANTMENT) // 获取附魔注册表
-                .entryOf(Enchantments.FORTUNE); // 获取 RegistryEntry
+    private static Holder<Enchantment> getEnchantmentEntry(ServerLevel server) {
+        return server.registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.FORTUNE);
     }
 }

@@ -1,0 +1,10 @@
+# Gradle and build output
+.gradle/
+build/
+versions/*/.gradle/
+versions/*/build/
+
+# Local Minecraft runtime data and IDE settings
+run/
+.idea/
+*.iml

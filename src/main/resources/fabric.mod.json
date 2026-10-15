@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "bettersugarcane",
-  "version": "1.0.0",
+  "version": "${version}",
   "name": "BetterSugarcane",
   "description": "可以让甘蔗使用骨粉催熟并受到时运附魔影响",
 
@@ -10,17 +10,19 @@
   "license": "Apache-2.0",
   "environment": "*",
   "entrypoints": {
-    "client": [
-    ],
     "main": [
       "com.ran.bettersugarcane.bettersugarcane"
     ]
   },
+  "mixins": [
+    "bettersugarcane.mixins.json"
+  ],
 
   "depends": {
-    "fabricloader": ">=0.16.10",
-    "fabric": ">=0.102.0+1.21",
-    "minecraft": "1.21"
-  },
+    "fabricloader": ">=0.19.5",
+    "fabric-api": "*",
+    "minecraft": "~26.3",
+    "java": ">=25"
+  }
 
 }
