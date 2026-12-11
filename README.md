@@ -1,29 +1,12 @@
 # BetterSugarcane
 
-Fabric mod for Minecraft 26.3. Bone meal can accelerate sugar-cane growth, and
-Fortune affects sugar-cane drops.
+Fabric mod: bone meal can accelerate sugar-cane growth, and sugar cane can be planted on sand.
 
-For the separately maintained 26.1.2, 26.2, 26.3, and 26.4 release projects, see
-[VERSIONS.md](VERSIONS.md).
+Each Minecraft version is maintained on its own branch:
 
-## Requirements
+- `mc/26.1` supports Minecraft 26.1.2
+- `mc/26.2` supports Minecraft 26.2
+- `mc/26.3` supports Minecraft 26.3
+- `mc/26.4` supports Minecraft 26.4
 
-- Java 25
-- Fabric Loader 0.19.5 or newer
-- Fabric API for Minecraft 26.3
-
-## Mod version control
-
-`gradle.properties` is the single source of truth for the mod version:
-
-```properties
-mod_version=1.0.0
-```
-
-The same value is used for the Gradle project, the output JAR, and the
-`fabric.mod.json` metadata. For an unreleased or CI build, override it without
-editing the file:
-
-```sh
-./gradlew build -Pmod_version=1.1.0
-```
+Switch to a version branch to build its standalone project. Existing release JARs are listed in [releases/README.md](releases/README.md).
