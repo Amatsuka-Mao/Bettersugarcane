@@ -3,6 +3,8 @@
 build/
 versions/*/.gradle/
 versions/*/build/
+releases/*.jar
+releases/SHA256SUMS
 
 # Local Minecraft runtime data and IDE settings
 run/
